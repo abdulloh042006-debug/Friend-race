@@ -167,6 +167,7 @@ function serializeRoom(room) {
     maxPlayers: room.maxPlayers,
     settings: { ...room.settings },
     players: room.players.map((player) => serializePlayer(room, player)),
+    results: room.status === 'finished' ? room.results : [],
     createdAt: room.createdAt
   };
 }
@@ -243,6 +244,7 @@ export function createFriendRaceServer(options = {}) {
 
   function assignToRoom(client, room, player, resumeToken, reconnected = false) {
     player.connected = true;
+    if (!room.hostId) room.hostId = player.id;
     player.reconnectUntil = 0;
     player.socket = client.socket;
     client.playerId = player.id;
@@ -728,7 +730,7 @@ export function createFriendRaceServer(options = {}) {
       const ext = path.extname(filePath).toLowerCase();
       res.writeHead(200, {
         'Content-Type': MIME[ext] || 'application/octet-stream',
-        'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400',
+        'Cache-Control': (ext === '.html' || path.basename(filePath) === 'config.js') ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400',
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'strict-origin-when-cross-origin'
       });

@@ -93,7 +93,7 @@
     if (target) target.classList.add('active');
     if (name !== 'race') neutralInput();
     if (name === 'lobby') renderLobby();
-    if (name === 'race') requestAnimationFrame(drawRace);
+    if (name === 'race') startRaceRendering();
   }
 
   function delay(ms) {
@@ -284,8 +284,7 @@
 
   function handleMessage(message) {
     if (message.type === 'connected') {
-      if (state.session) send({ type: 'resume', playerId: state.session.playerId, resumeToken: state.session.resumeToken });
-      else send({ type: 'list_rooms' });
+      setNetwork('online', 'Ulangan');
       return;
     }
     if (message.type === 'pong') {
@@ -698,12 +697,24 @@
     });
   }
 
+  let raceRenderActive = false;
+
+  function startRaceRendering() {
+    if (raceRenderActive) return;
+    raceRenderActive = true;
+    requestAnimationFrame(drawRace);
+  }
+
   function trackTheme() {
     const room = state.room;
     return room ? room.settings.track : 'night';
   }
 
   function drawRace() {
+    if (state.screen !== 'race') {
+      raceRenderActive = false;
+      return;
+    }
     const canvas = $('race-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

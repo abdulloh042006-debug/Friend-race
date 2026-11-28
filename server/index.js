@@ -125,6 +125,8 @@ function newPlayer(room, data, isHost) {
     socket: null,
     ready: Boolean(isHost),
     input: { throttle: false, brake: false, steer: 0, nitro: false },
+    inputExpiresAt: 0,
+    lastInputAt: 0,
     distance: 0,
     speed: 0,
     lane: 0,
@@ -232,6 +234,12 @@ export function createFriendRaceServer(options = {}) {
     player.socket = null;
     player.reconnectUntil = now() + RECONNECT_GRACE_MS;
     player.input = { throttle: false, brake: false, steer: 0, nitro: false };
+    player.inputExpiresAt = 0;
+    if (room.hostId === player.id) {
+      const nextHost = room.players.find((member) => member.id !== player.id && member.connected);
+      room.hostId = nextHost ? nextHost.id : null;
+      if (nextHost) broadcast(room, { type: 'host_migrated', hostId: nextHost.id, hostName: nextHost.nickname });
+    }
     room.lastActivity = now();
     broadcast(room, {
       type: 'player_disconnected',
@@ -403,9 +411,10 @@ export function createFriendRaceServer(options = {}) {
   }
 
   function updatePlayer(room, player, dt) {
-    if (!player.connected || player.finished) {
+    if (!player.connected || player.finished || now() > player.inputExpiresAt) {
       player.input = { throttle: false, brake: false, steer: 0, nitro: false };
-      return;
+      player.inputExpiresAt = 0;
+      if (!player.connected || player.finished) return;
     }
     const input = player.input;
     const usingNitro = input.nitro && player.boost > 0.015 && !input.brake;
@@ -507,12 +516,16 @@ export function createFriendRaceServer(options = {}) {
 
     if (message.type === 'input') {
       if (room.status !== 'racing' || player.finished) return;
+      const current = now();
+      if (current - player.lastInputAt < 35) return;
+      player.lastInputAt = current;
       player.input = {
-        throttle: Boolean(message.throttle),
-        brake: Boolean(message.brake),
-        steer: clamp(Number(message.steer) || 0, -1, 1),
-        nitro: Boolean(message.nitro)
+        throttle: message.throttle === true,
+        brake: message.brake === true,
+        steer: clamp(Number.isFinite(message.steer) ? message.steer : 0, -1, 1),
+        nitro: message.nitro === true
       };
+      player.inputExpiresAt = current + 300;
       return;
     }
 
@@ -532,6 +545,7 @@ export function createFriendRaceServer(options = {}) {
         member.finishRank = 0;
         member.finishTime = 0;
         member.input = { throttle: false, brake: false, steer: 0, nitro: false };
+        member.inputExpiresAt = 0;
       }
       sendRoom(room);
       return;
@@ -745,7 +759,7 @@ export function createFriendRaceServer(options = {}) {
   });
 
   function originAllowed(origin) {
-    if (!origin) return true;
+    if (!origin) return process.env.NODE_ENV !== 'production';
     let parsed;
     try { parsed = new URL(origin); } catch (_) { return false; }
     if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') return true;
@@ -753,9 +767,7 @@ export function createFriendRaceServer(options = {}) {
       .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
-    if (allowed.includes(origin)) return true;
-    return parsed.protocol === 'https:' &&
-      (parsed.hostname.endsWith('.github.io') || parsed.hostname.endsWith('.onrender.com'));
+    return allowed.includes(origin);
   }
 
   server.on('upgrade', (req, socket, head) => {

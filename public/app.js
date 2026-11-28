@@ -34,6 +34,7 @@
     countdownTimer: null,
     toastTimer: null,
     color: loadColor(),
+    carId: loadCarId(),
     nickname: loadNickname(),
     latestHealth: null
   };
@@ -61,14 +62,24 @@
     try { return localStorage.getItem('friend-race-color') || palette[0]; } catch (_) { return palette[0]; }
   }
 
+  function loadCarId() {
+    try { return localStorage.getItem('friend-race-car') || 'matiz'; } catch (_) { return 'matiz'; }
+  }
+
+  function getCars() { return window.FRIEND_RACE_CARS || []; }
+  function selectedCar() { return getCars().find((car) => car.id === state.carId) || getCars()[0] || { id: 'matiz', name: 'Matiz' }; }
+
   function saveProfile() {
     state.nickname = String($('nickname').value || '').trim().slice(0, 16) || 'Poygachi';
     $('nickname').value = state.nickname;
     try {
       localStorage.setItem('friend-race-nickname', state.nickname);
       localStorage.setItem('friend-race-color', state.color);
+      localStorage.setItem('friend-race-car', state.carId);
     } catch (_) {}
     $('profile-avatar').textContent = state.nickname.charAt(0).toUpperCase();
+    const selectedName = $('selected-car-name');
+    if (selectedName) selectedName.textContent = selectedCar().name.toUpperCase();
   }
 
   function setNetwork(status, label) {
@@ -94,6 +105,7 @@
     if (target) target.classList.add('active');
     if (name !== 'race') neutralInput();
     if (name === 'lobby') renderLobby();
+    if (name === 'garage') renderGarage();
     if (name === 'race') startRaceRendering();
   }
 
@@ -439,16 +451,21 @@
     $('ready-button').classList.toggle('ready-active', Boolean(me && me.ready));
     $('track-select').value = room.settings.track;
     $('laps-select').value = String(room.settings.laps);
+    $('bot-count').value = String(room.settings.botCount || 0);
+    $('bot-difficulty').value = room.settings.botDifficulty || 'normal';
     $('track-select').disabled = !isHost();
     $('laps-select').disabled = !isHost();
+    $('bot-count').disabled = !isHost();
+    $('bot-difficulty').disabled = !isHost();
     $('start-race').disabled = !isHost() || room.players.filter((p) => p.connected).length < 2 ||
       room.players.some((p) => p.connected && !p.ready);
     $('ready-button').disabled = !me;
+    const botCount = room.players.filter((p) => p.isBot).length;
     $('lobby-hint').textContent = isHost()
-      ? 'Barcha o‘yinchilar tayyor bo‘lgach poygani boshlang.'
+      ? (botCount ? 'Siz va ' + botCount + ' bot tayyor. Do‘stlaringiz ham qo‘shilishi mumkin.' : 'Yakka poyga uchun botlar sonini tanlang yoki do‘stlaringizni taklif qiling.')
       : 'Host sozlamalarni tanlaydi. Tayyor bo‘lsangiz tugmani bosing.';
     $('lobby-players').innerHTML = room.players.map((player) => {
-      let badge = player.host ? 'HOST' : (player.ready ? 'TAYYOR' : 'KUTMOQDA');
+      let badge = player.isBot ? 'BOT · AI' : (player.host ? 'HOST' : (player.ready ? 'TAYYOR' : 'KUTMOQDA'));
       if (!player.connected) badge = 'QAYTA ULANMOQDA';
       return '<div class="player-row">' +
         '<span class="player-swatch" style="background:' + escapeHtml(player.color) + ';color:' + escapeHtml(player.color) + '"></span>' +
@@ -460,7 +477,33 @@
 
   function getProfile() {
     saveProfile();
-    return { nickname: state.nickname, color: state.color };
+    return { nickname: state.nickname, color: state.color, carId: state.carId };
+  }
+
+  function renderGarage() {
+    const grid = $('garage-grid');
+    if (!grid) return;
+    grid.innerHTML = getCars().map((car) => {
+      const selected = car.id === state.carId;
+      const body = car.shape === 'sport' ? 'M26 62 L42 42 L75 34 L95 20 L145 20 L169 37 L194 45 L202 62 L194 77 L26 77 Z' :
+        car.shape === 'sedan' ? 'M22 60 L39 43 L70 39 L89 25 L145 25 L164 40 L188 45 L199 61 L194 77 L27 77 Z' :
+        car.shape === 'suv' ? 'M22 54 L35 35 L65 30 L155 30 L180 43 L198 52 L202 76 L22 76 Z' :
+        'M25 58 L42 39 L72 34 L91 24 L145 24 L169 40 L193 48 L200 75 L25 75 Z';
+      return '<button class="garage-card ' + (selected ? 'selected' : '') + '" data-car="' + escapeHtml(car.id) + '" aria-pressed="' + selected + '">' +
+        '<div class="garage-card-top"><span>' + escapeHtml(car.className) + '</span><b>' + (selected ? 'TANLANGAN' : 'TANLASH') + '</b></div>' +
+        '<svg class="garage-car-art" viewBox="0 0 220 105" role="img" aria-label="' + escapeHtml(car.name) + '"><ellipse cx="110" cy="83" rx="82" ry="9" fill="#000" opacity=".3"/><path d="' + body + '" fill="' + escapeHtml(car.paint) + '" stroke="#dcecff" stroke-opacity=".38" stroke-width="2"/><path d="M78 39 L94 27 L143 27 L158 42 Z" fill="#14283d"/><path d="M103 30 L103 41 M145 30 L158 42" stroke="#8eeaff" stroke-opacity=".45" stroke-width="2"/><rect x="36" y="69" width="27" height="15" rx="6" fill="#080d18"/><rect x="158" y="69" width="27" height="15" rx="6" fill="#080d18"/><rect x="40" y="72" width="18" height="9" rx="4" fill="#8795a8"/><rect x="162" y="72" width="18" height="9" rx="4" fill="#8795a8"/><path d="M27 61 L38 57 L43 66 L29 68 Z M190 57 L201 61 L199 68 L186 66 Z" fill="#f7fbff"/></svg>' +
+        '<div class="garage-card-name">' + escapeHtml(car.name) + '</div><p>' + escapeHtml(car.description) + '</p>' +
+        '<div class="garage-stats"><span>CLASS <b>' + escapeHtml(car.className) + '</b></span><span>BALANCE <b>FAIR</b></span></div></button>';
+    }).join('');
+  }
+
+  function selectCar(id) {
+    const car = getCars().find((item) => item.id === id);
+    if (!car) return;
+    state.carId = car.id;
+    saveProfile();
+    renderGarage();
+    toast(car.name + ' tanlandi.');
   }
 
   async function createRoom() {
@@ -482,7 +525,8 @@
         laps: 2,
         maxPlayers: 8,
         nickname: profile.nickname,
-        color: profile.color
+        color: profile.color,
+        carId: profile.carId
       });
     } catch (error) { toast(error.message); }
   }
@@ -496,7 +540,7 @@
     }
     try {
       await ensureRealtime();
-      send({ type: 'join_room', code: cleanCode, pin: String(pin || ''), nickname: profile.nickname, color: profile.color });
+      send({ type: 'join_room', code: cleanCode, pin: String(pin || ''), nickname: profile.nickname, color: profile.color, carId: profile.carId });
     } catch (error) { toast(error.message); }
   }
 
@@ -504,7 +548,7 @@
     const profile = getProfile();
     try {
       await ensureRealtime();
-      send({ type: 'quick_join', nickname: profile.nickname, color: profile.color });
+      send({ type: 'quick_join', nickname: profile.nickname, color: profile.color, carId: profile.carId });
     } catch (error) { toast(error.message); }
   }
 
@@ -530,6 +574,11 @@
       track: $('track-select').value,
       laps: Number($('laps-select').value)
     });
+  }
+
+  function updateBotSettings() {
+    if (!isHost()) return;
+    send({ type: 'set_bots', count: Number($('bot-count').value), difficulty: $('bot-difficulty').value });
   }
 
   function startRace() {
@@ -812,27 +861,30 @@
       const tangentX = -rx * Math.sin(angle);
       const tangentY = ry * Math.cos(angle);
       const rotation = Math.atan2(tangentY, tangentX);
+      const carMeta = getCars().find((car) => car.id === player.carId);
+      const carWidth = carMeta && carMeta.shape === 'sport' ? 46 : carMeta && carMeta.shape === 'suv' ? 43 : 40;
+      const carHeight = carMeta && carMeta.shape === 'suv' ? 25 : 22;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rotation);
       ctx.shadowColor = player.color;
       ctx.shadowBlur = 14;
       ctx.fillStyle = 'rgba(0,0,0,.35)';
-      roundRect(ctx, -19, -10, 40, 22, 7);
+      roundRect(ctx, -carWidth / 2 + 1, -carHeight / 2 + 1, carWidth, carHeight, 7);
       ctx.fill();
       ctx.fillStyle = player.color;
-      roundRect(ctx, -20, -11, 40, 22, 7);
+      roundRect(ctx, -carWidth / 2, -carHeight / 2, carWidth, carHeight, carMeta && carMeta.shape === 'sport' ? 5 : 7);
       ctx.fill();
       ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(8,15,24,.85)';
-      roundRect(ctx, -5, -8, 14, 16, 4);
+      ctx.fillStyle = 'rgba(8,15,24,.88)';
+      roundRect(ctx, -6, -carHeight / 2 + 3, 17, carHeight - 6, 4);
       ctx.fill();
       ctx.fillStyle = '#eafaff';
-      ctx.fillRect(14, -7, 3, 4);
-      ctx.fillRect(14, 3, 3, 4);
+      ctx.fillRect(carWidth / 2 - 6, -7, 3, 4);
+      ctx.fillRect(carWidth / 2 - 6, 3, 3, 4);
       ctx.fillStyle = '#ff5b66';
-      ctx.fillRect(-20, -7, 3, 4);
-      ctx.fillRect(-20, 3, 3, 4);
+      ctx.fillRect(-carWidth / 2, -7, 3, 4);
+      ctx.fillRect(-carWidth / 2, 3, 3, 4);
       ctx.restore();
       ctx.save();
       ctx.font = '800 13px system-ui';
@@ -840,7 +892,7 @@
       ctx.fillStyle = '#f6fbff';
       ctx.shadowColor = '#07111c';
       ctx.shadowBlur = 5;
-      ctx.fillText(player.nickname + (player.id === state.myId ? ' · SIZ' : ''), x, y - 20);
+      ctx.fillText(player.nickname + (player.id === state.myId ? ' · SIZ' : player.isBot ? ' · BOT' : ''), x, y - 20);
       ctx.restore();
       if (localPlayer && localPlayer.id === player.id) {
         $('speed-value').textContent = String(Math.round(player.speedKmh || 0));
@@ -872,6 +924,12 @@
       });
     });
     $('nickname').addEventListener('change', saveProfile);
+    $('open-garage').addEventListener('click', () => showScreen('garage'));
+    $('garage-back').addEventListener('click', () => showScreen('home'));
+    $('garage-grid').addEventListener('click', (event) => {
+      const card = event.target.closest('[data-car]');
+      if (card) selectCar(card.dataset.car);
+    });
     $('nickname').addEventListener('input', () => {
       $('profile-avatar').textContent = ($('nickname').value || 'P').charAt(0).toUpperCase();
     });
@@ -894,6 +952,8 @@
     $('start-race').addEventListener('click', startRace);
     $('track-select').addEventListener('change', updateRoomSettings);
     $('laps-select').addEventListener('change', updateRoomSettings);
+    $('bot-count').addEventListener('change', updateBotSettings);
+    $('bot-difficulty').addEventListener('change', updateBotSettings);
     $('copy-room-code').addEventListener('click', () => { if (state.room) copyText(state.room.code); });
     $('share-room').addEventListener('click', shareRoom);
     $('return-lobby').addEventListener('click', returnLobby);
@@ -906,6 +966,7 @@
 
   async function start() {
     bindEvents();
+    saveProfile();
     const url = new URL(location.href);
     const invite = url.searchParams.get('room');
     if (invite) $('join-code').value = invite.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);

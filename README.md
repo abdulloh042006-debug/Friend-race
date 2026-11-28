@@ -4,6 +4,9 @@ A lightweight browser racing game for friends. The web client is published with 
 
 ## Features
 
+- Choose a car in the local garage; the selected car is saved to the player profile and shown in the race.
+- Race solo against 1–7 server-controlled AI opponents, or add bots to a friends room.
+- Choose Easy, Normal, or Hard bot difficulty; bot speed and movement are simulated on the server.
 - Create public or private rooms with a short room code.
 - Join by code, browse public rooms, or quick-join an open room.
 - Host controls for track and lap count; players can ready up.

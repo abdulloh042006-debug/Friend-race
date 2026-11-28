@@ -59,6 +59,10 @@ test('health endpoint and static frontend are served', async (t) => {
   assert.equal(health.service, 'friend-race');
   const page = await fetch(server.base + '/').then((response) => response.text());
   assert.match(page, /FRIEND/);
+  const cars = await fetch(server.base + '/cars.js').then((response) => response.text());
+  assert.match(cars, /FRIEND_RACE_CARS/);
+  const styles = await fetch(server.base + '/styles.css').then((response) => response.text());
+  assert.match(styles, /garage-grid/);
   const rooms = await fetch(server.base + '/api/rooms').then((response) => response.json());
   assert.deepEqual(rooms.rooms, []);
 });
@@ -125,7 +129,11 @@ test('browser scripts parse and required app assets are present', () => {
   const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   assert.doesNotThrow(() => new vm.Script(app));
   assert.doesNotThrow(() => new vm.Script(config));
-  for (const id of ['home-screen', 'lobby-screen', 'race-screen', 'race-canvas', 'create-room', 'join-room']) {
+  const cars = fs.readFileSync(path.join(root, 'public/cars.js'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(cars));
+  assert.match(cars, /Daewoo Matiz/);
+  assert.equal((cars.match(/\{ id: '/g) || []).length, 8);
+  for (const id of ['home-screen', 'garage-screen', 'lobby-screen', 'race-screen', 'race-canvas', 'create-room', 'join-room', 'open-garage', 'garage-grid', 'bot-count']) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
 });
@@ -216,6 +224,30 @@ test('private rooms require a four-digit PIN at the server boundary', async (t) 
   const error = await nextMessage(host, (message) => message.type === 'error');
   assert.equal(error.code, 'BAD_PIN');
   assert.equal(server.app.rooms.size, 0);
+});
+
+test('host can add server-controlled bots and solo race against them', async (t) => {
+  const server = await startServer();
+  t.after(server.close);
+  const host = await connect(server.wsUrl);
+  t.after(() => { try { host.close(); } catch (_) {} });
+  send(host, { type: 'create_room', nickname: 'Solo Driver', carId: 'supra' });
+  const created = await nextMessage(host, (message) => message.type === 'room_joined');
+  send(host, { type: 'set_bots', count: 3, difficulty: 'hard' });
+  const lobby = await nextMessage(host, (message) => message.type === 'lobby_update' && message.room.players.length === 4);
+  assert.equal(lobby.room.settings.botCount, 3);
+  assert.equal(lobby.room.settings.botDifficulty, 'hard');
+  assert.equal(lobby.room.players.filter((player) => player.isBot).length, 3);
+  assert.equal(lobby.room.players.find((player) => player.id === created.session.playerId).carId, 'supra');
+  send(host, { type: 'start_race' });
+  await nextMessage(host, (message) => message.type === 'race_countdown');
+  await nextMessage(host, (message) => message.type === 'race_started', 5000);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const room = server.app.rooms.get(created.room.code);
+  const bots = room.players.filter((player) => player.isBot);
+  assert.equal(bots.length, 3);
+  assert.ok(bots.every((bot) => bot.distance > 0 && bot.speed > 0));
+  assert.ok(bots.every((bot) => bot.connected && bot.ready));
 });
 
 test('client-supplied speed, distance and finish fields are ignored', async (t) => {

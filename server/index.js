@@ -14,6 +14,10 @@ const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
 const MAX_PLAYERS = 8;
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TRACKS = new Set(['night', 'coast', 'desert']);
+const CAR_IDS = new Set(['matiz', 'tico', 'nexia', 'cobalt', 'gentra', 'malibu', 'rally', 'supra']);
+const BOT_DIFFICULTIES = new Set(['easy', 'normal', 'hard']);
+const BOT_NAMES = ['Turbo Bot', 'Drift Bot', 'Racer Bot', 'Nitro Bot', 'Shadow Bot', 'Apex Bot', 'Road Bot'];
+const BOT_COLORS = ['#ff5577', '#a78bfa', '#fbbf24', '#4ade80', '#fb923c', '#f472b6', '#94a3b8'];
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -58,6 +62,11 @@ export function sanitizeNickname(value) {
 function safeColor(value) {
   const color = String(value || '').toLowerCase();
   return /^#[0-9a-f]{6}$/.test(color) ? color : '#29d8ff';
+}
+
+function safeCarId(value) {
+  const id = String(value || 'matiz').toLowerCase();
+  return CAR_IDS.has(id) ? id : 'matiz';
 }
 
 function sanitizeRoomName(value) {
@@ -120,6 +129,8 @@ function newPlayer(room, data, isHost) {
     tokenHash: hashToken(resumeToken),
     nickname: uniqueNickname(room, data.nickname),
     color: safeColor(data.color),
+    carId: safeCarId(data.carId),
+    isBot: false,
     connected: true,
     reconnectUntil: 0,
     socket: null,
@@ -145,6 +156,8 @@ function serializePlayer(room, player) {
     id: player.id,
     nickname: player.nickname,
     color: player.color,
+    carId: player.carId || 'matiz',
+    isBot: Boolean(player.isBot),
     connected: player.connected,
     ready: player.ready,
     host: player.id === room.hostId,
@@ -237,7 +250,7 @@ export function createFriendRaceServer(options = {}) {
     player.input = { throttle: false, brake: false, steer: 0, nitro: false };
     player.inputExpiresAt = 0;
     if (room.hostId === player.id) {
-      const nextHost = room.players.find((member) => member.id !== player.id && member.connected);
+      const nextHost = room.players.find((member) => member.id !== player.id && member.connected && !member.isBot);
       room.hostId = nextHost ? nextHost.id : null;
       if (nextHost) broadcast(room, { type: 'host_migrated', hostId: nextHost.id, hostName: nextHost.nickname });
     }
@@ -289,7 +302,7 @@ export function createFriendRaceServer(options = {}) {
       }
     }
     if (room.hostId === playerId) {
-      const nextHost = room.players.find((player) => player.connected);
+      const nextHost = room.players.find((player) => player.connected && !player.isBot);
       room.hostId = nextHost ? nextHost.id : null;
       if (nextHost) {
         broadcast(room, {
@@ -330,7 +343,9 @@ export function createFriendRaceServer(options = {}) {
       status: 'lobby',
       settings: {
         track: TRACKS.has(message.track) ? message.track : 'night',
-        laps: Math.floor(clamp(Number(message.laps) || 2, 1, 5))
+        laps: Math.floor(clamp(Number(message.laps) || 2, 1, 5)),
+        botCount: 0,
+        botDifficulty: 'normal'
       },
       players: [],
       results: [],
@@ -389,6 +404,52 @@ export function createFriendRaceServer(options = {}) {
     assignToRoom(client, room, player, resumeToken, false);
   }
 
+  function setRoomBots(room, requestedCount, requestedDifficulty) {
+    const humans = room.players.filter((player) => !player.isBot);
+    const maxBots = Math.max(0, room.maxPlayers - humans.length);
+    const count = Math.floor(clamp(Number(requestedCount) || 0, 0, maxBots));
+    const difficulty = BOT_DIFFICULTIES.has(requestedDifficulty) ? requestedDifficulty : room.settings.botDifficulty;
+    const currentBots = room.players.filter((player) => player.isBot);
+    while (currentBots.length > count) {
+      const bot = currentBots.pop();
+      room.players.splice(room.players.indexOf(bot), 1);
+    }
+    while (currentBots.length < count) {
+      const index = currentBots.length;
+      const bot = {
+        id: 'bot-' + randomId(), tokenHash: null,
+        nickname: uniqueNickname(room, BOT_NAMES[index % BOT_NAMES.length]),
+        color: BOT_COLORS[index % BOT_COLORS.length],
+        carId: ['nexia', 'cobalt', 'gentra', 'rally', 'supra', 'malibu', 'tico'][index % 7],
+        isBot: true, botDifficulty: difficulty, aiPhase: index * 1.7,
+        connected: true, reconnectUntil: 0, socket: null, ready: true,
+        input: { throttle: true, brake: false, steer: 0, nitro: false },
+        inputExpiresAt: now() + 1000, lastInputAt: 0,
+        distance: 0, speed: 0, lane: 0, boost: 1,
+        finished: false, finishRank: 0, finishTime: 0, joinedAt: now()
+      };
+      room.players.push(bot);
+      currentBots.push(bot);
+    }
+    for (const bot of currentBots) bot.botDifficulty = difficulty;
+    room.settings.botCount = count;
+    room.settings.botDifficulty = difficulty;
+    sendRoom(room);
+  }
+
+  function updateBotInput(bot, dt) {
+    if (!bot.isBot || bot.finished) return;
+    bot.aiPhase += dt;
+    const difficulty = bot.botDifficulty || 'normal';
+    const throttle = difficulty !== 'easy' || Math.sin(bot.aiPhase * 2.1) > -0.72;
+    const laneTarget = Math.sin(bot.aiPhase * (difficulty === 'hard' ? 0.72 : 0.42) + bot.joinedAt % 11) *
+      (difficulty === 'hard' ? 0.72 : 0.42);
+    const steer = clamp((laneTarget - bot.lane) * (difficulty === 'hard' ? 2.1 : 1.5), -0.7, 0.7);
+    const nitroThreshold = difficulty === 'hard' ? 0.12 : difficulty === 'normal' ? 0.32 : 0.58;
+    bot.input = { throttle, brake: false, steer, nitro: bot.boost > nitroThreshold && (difficulty === 'hard' || bot.speed > 13) };
+    bot.inputExpiresAt = now() + 1000;
+  }
+
   function startRace(room) {
     const connected = room.players.filter((player) => player.connected);
     if (connected.length < 2) return { ok: false, code: 'NEED_PLAYERS', message: "Poyga uchun kamida 2 o'yinchi kerak." };
@@ -424,7 +485,9 @@ export function createFriendRaceServer(options = {}) {
     }
     const input = player.input;
     const usingNitro = input.nitro && player.boost > 0.015 && !input.brake;
-    const maxSpeed = usingNitro ? 91 : 72;
+    const botCaps = { easy: [54, 68], normal: [72, 88], hard: [80, 98] };
+    const caps = botCaps[player.botDifficulty || 'normal'] || botCaps.normal;
+    const maxSpeed = player.isBot ? (usingNitro ? caps[1] : caps[0]) : (usingNitro ? 91 : 72);
     const throttleForce = input.throttle ? 13.5 : 0;
     const nitroForce = usingNitro ? 5.5 : 0;
     const airAndRolling = 0.045 * player.speed + 0.8;
@@ -513,6 +576,12 @@ export function createFriendRaceServer(options = {}) {
       return;
     }
 
+    if (message.type === 'set_bots') {
+      if (player.id !== room.hostId || room.status !== 'lobby') return;
+      setRoomBots(room, message.count, message.difficulty);
+      return;
+    }
+
     if (message.type === 'start_race') {
       if (player.id !== room.hostId || room.status !== 'lobby') return;
       const result = startRace(room);
@@ -542,7 +611,7 @@ export function createFriendRaceServer(options = {}) {
       room.finishedAt = 0;
       room.startedAt = 0;
       for (const member of room.players) {
-        member.ready = member.id === room.hostId;
+        member.ready = member.isBot || member.id === room.hostId;
         member.distance = 0;
         member.speed = 0;
         member.lane = 0;
@@ -678,7 +747,10 @@ export function createFriendRaceServer(options = {}) {
       if (room.status !== 'racing') continue;
       const dt = clamp((current - room.lastTick) / 1000, 0, 0.1);
       room.lastTick = current;
-      for (const player of room.players) updatePlayer(room, player, dt);
+      for (const player of room.players) {
+        if (player.isBot) updateBotInput(player, dt);
+        updatePlayer(room, player, dt);
+      }
       const connected = room.players.filter((player) => player.connected);
       if (connected.length > 0 && connected.every((player) => player.finished)) {
         finishRace(room);

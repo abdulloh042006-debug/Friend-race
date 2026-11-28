@@ -7,9 +7,10 @@
   <meta name="description" content="Do'stlaringiz bilan onlayn poyga qiling. Xona yarating yoki kod bilan qo'shiling.">
   <title>Friend Race — Do'stlar bilan poyga</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23080d18'/%3E%3Cpath d='M18 58h64l-9-22H31z' fill='%2300d8ff'/%3E%3Ccircle cx='32' cy='65' r='8' fill='%23f8fafc'/%3E%3Ccircle cx='68' cy='65' r='8' fill='%23f8fafc'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script src="config.js?v=2" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="config.js?v=3" defer></script>
+  <script src="cars.js?v=1" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
   <div class="ambient ambient-a"></div>
@@ -46,6 +47,7 @@
             <button class="color-dot" data-color="#fbbf24" style="--car-color:#fbbf24" aria-label="Sariq"></button>
             <button class="color-dot" data-color="#4ade80" style="--car-color:#4ade80" aria-label="Yashil"></button>
           </div>
+          <button id="open-garage" class="button button-small button-ghost">GARAGE · <span id="selected-car-name">MATIZ</span></button>
         </div>
       </div>
 
@@ -107,6 +109,16 @@
       <div class="footer-note"><span>NO DOWNLOAD</span><span>•</span><span>PHONE + DESKTOP</span><span>•</span><span>FRIENDS ONLY FUN</span></div>
     </section>
 
+    <section id="garage-screen" class="screen">
+      <div class="page-heading">
+        <button class="back-button" id="garage-back">← BOSH SAHIFA</button>
+        <div class="section-kicker">YOUR COLLECTION / GARAGE</div>
+        <h1>Garaj <span>tanlovi.</span></h1>
+        <p class="hero-copy">Mashina tanlang. Barcha avtomobillar poygada teng texnik balans bilan qatnashadi.</p>
+      </div>
+      <div id="garage-grid" class="garage-grid"></div>
+    </section>
+
     <section id="lobby-screen" class="screen">
       <div class="page-heading">
         <button class="back-button" id="leave-lobby">← BOSH SAHIFA</button>
@@ -150,6 +162,16 @@
             <option value="3">3 aylanish</option>
             <option value="4">4 aylanish</option>
             <option value="5">5 aylanish</option>
+          </select>
+          <label class="settings-label" for="bot-count">BOTLAR SONI</label>
+          <select id="bot-count" class="text-input">
+            <option value="0">Botsiz</option><option value="1">1 bot</option><option value="2">2 bot</option>
+            <option value="3">3 bot</option><option value="4">4 bot</option><option value="5">5 bot</option>
+            <option value="6">6 bot</option><option value="7">7 bot</option>
+          </select>
+          <label class="settings-label" for="bot-difficulty">BOT QIYINLIGI</label>
+          <select id="bot-difficulty" class="text-input">
+            <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
           </select>
           <div class="settings-divider"></div>
           <div class="settings-detail"><span>O'YINCHI</span><b>2–8</b></div>

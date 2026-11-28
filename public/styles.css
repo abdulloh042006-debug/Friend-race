@@ -178,3 +178,20 @@ kbd{padding:4px 6px;border:1px solid rgba(167,190,223,.2);border-radius:5px;back
   .room-browser{padding:14px;margin-top:10px}.race-bottom{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Garage and car selection */
+.profile-card{flex-wrap:wrap}
+.garage-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.garage-card{min-width:0;text-align:left;padding:14px;border:1px solid var(--line);border-radius:17px;background:linear-gradient(145deg,rgba(21,34,54,.94),rgba(8,15,27,.94));color:var(--text);transition:border-color .18s,transform .18s,box-shadow .18s}
+.garage-card:hover{transform:translateY(-3px);border-color:rgba(41,216,255,.55)}
+.garage-card.selected{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(41,216,255,.25),0 12px 35px rgba(0,0,0,.2)}
+.garage-card-top{display:flex;justify-content:space-between;gap:5px;color:#8294ad;font-size:8px;font-weight:900;letter-spacing:.1em}
+.garage-card-top b{color:var(--lime)}
+.garage-car-art{display:block;width:100%;height:auto;margin:10px 0 5px;filter:drop-shadow(0 9px 12px rgba(0,0,0,.25))}
+.garage-card-name{font-size:14px;font-weight:950;letter-spacing:-.03em}
+.garage-card p{min-height:30px;margin:5px 0 11px;color:#8190a8;font-size:10px;line-height:1.45}
+.garage-stats{display:flex;justify-content:space-between;gap:5px;padding-top:9px;border-top:1px solid var(--line);color:#74849d;font-size:8px;font-weight:850;letter-spacing:.08em}
+.garage-stats b{display:block;color:#d9e7f7;font-size:9px;margin-top:3px}
+.player-badge{white-space:nowrap}
+@media(max-width:900px){.garage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.garage-grid{gap:8px}.garage-card{padding:10px}.garage-card-name{font-size:12px}.garage-card p{font-size:9px}}

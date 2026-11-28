@@ -17,7 +17,7 @@ async function startServer() {
 
 function connect(url) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(url, { headers: { Origin: 'http://127.0.0.1' } });
     ws.once('open', () => resolve(ws));
     ws.once('error', reject);
   });
@@ -178,4 +178,29 @@ test('ready players start a server countdown and receive authoritative race snap
   assert.equal(snapshot.players.length, 2);
   assert.ok(snapshot.players.every((player) => Number.isFinite(player.distance)));
   assert.ok(snapshot.players.every((player) => !Object.hasOwn(player, 'x')));
+});
+
+
+test('stale client inputs expire and cannot keep a car accelerating', async (t) => {
+  const server = await startServer();
+  t.after(server.close);
+  const host = await connect(server.wsUrl);
+  const guest = await connect(server.wsUrl);
+  t.after(() => { try { host.close(); guest.close(); } catch (_) {} });
+
+  send(host, { type: 'create_room', nickname: 'Host' });
+  const created = await nextMessage(host, (message) => message.type === 'room_joined');
+  send(guest, { type: 'join_room', code: created.room.code, nickname: 'Guest' });
+  await nextMessage(guest, (message) => message.type === 'room_joined');
+  send(guest, { type: 'ready', ready: true });
+  await nextMessage(host, (message) => message.type === 'lobby_update' && message.room.players.length === 2 && message.room.players[1].ready);
+  send(host, { type: 'start_race' });
+  await nextMessage(host, (message) => message.type === 'race_countdown');
+  await nextMessage(host, (message) => message.type === 'race_started', 5000);
+
+  send(host, { type: 'input', throttle: true, steer: 0, nitro: false });
+  await new Promise((resolve) => setTimeout(resolve, 430));
+  const player = server.app.rooms.get(created.room.code).players.find((member) => member.nickname === 'Host');
+  assert.equal(player.input.throttle, false);
+  assert.equal(player.input.nitro, false);
 });

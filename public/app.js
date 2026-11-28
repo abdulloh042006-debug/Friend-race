@@ -28,6 +28,7 @@
     roomPollTimer: null,
     inputTimer: null,
     lastInputSent: '',
+    lastInputSentAt: 0,
     input: { throttle: false, brake: false, steer: 0, nitro: false },
     snapshots: new Map(),
     countdownTimer: null,
@@ -307,7 +308,10 @@
         saveSession({ playerId: message.session.playerId, resumeToken: message.session.resumeToken });
       }
       if (state.room.status === 'lobby') showScreen('lobby');
-      else showScreen('race');
+      else {
+        showScreen('race');
+        if (state.room.status === 'racing') startInputLoop();
+      }
       toast(message.reconnected ? 'Xonaga qayta ulandingiz.' : 'Xonaga muvaffaqiyatli qo\'shildingiz.');
       renderLobby();
       if (state.room.status === 'finished') showFinish(message.room.results || []);
@@ -347,6 +351,7 @@
       $('countdown-overlay').hidden = true;
       state.snapshots.clear();
       state.lastInputSent = '';
+      state.lastInputSentAt = 0;
       startInputLoop();
       return;
     }
@@ -647,9 +652,10 @@
       if (state.screen !== 'race' || !state.room || state.room.status !== 'racing') return;
       state.input = currentInput();
       const packed = JSON.stringify(state.input);
-      if (packed !== state.lastInputSent) {
+      if (packed !== state.lastInputSent || Date.now() - state.lastInputSentAt >= 100) {
         send({ type: 'input', ...state.input });
         state.lastInputSent = packed;
+        state.lastInputSentAt = Date.now();
       }
     }, 50);
   }

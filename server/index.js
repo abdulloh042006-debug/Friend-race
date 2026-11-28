@@ -195,6 +195,7 @@ export function createFriendRaceServer(options = {}) {
   const healthVersion = process.env.RENDER_GIT_COMMIT || 'local';
   let tickTimer = null;
   let cleanupTimer = null;
+  let heartbeatTimer = null;
 
   function send(socket, message) {
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -314,17 +315,22 @@ export function createFriendRaceServer(options = {}) {
       return;
     }
     const visibility = message.visibility === 'private' ? 'private' : 'public';
+    const requestedPin = String(message.pin || '').replace(/\D/g, '').slice(0, 4);
+    if (visibility === 'private' && !/^\d{4}$/.test(requestedPin)) {
+      send(client.socket, { type: 'error', code: 'BAD_PIN', message: 'Yopiq xona uchun 4 xonali PIN kerak.' });
+      return;
+    }
     const room = {
       code: createRoomCode(rooms),
       name: sanitizeRoomName(message.name),
       visibility,
-      pin: visibility === 'private' ? pinDigest(message.pin) : null,
-      maxPlayers: clamp(Number(message.maxPlayers) || MAX_PLAYERS, 2, MAX_PLAYERS),
+      pin: visibility === 'private' ? pinDigest(requestedPin) : null,
+      maxPlayers: Math.floor(clamp(Number(message.maxPlayers) || MAX_PLAYERS, 2, MAX_PLAYERS)),
       hostId: null,
       status: 'lobby',
       settings: {
         track: TRACKS.has(message.track) ? message.track : 'night',
-        laps: clamp(Number(message.laps) || 2, 1, 5)
+        laps: Math.floor(clamp(Number(message.laps) || 2, 1, 5))
       },
       players: [],
       results: [],
@@ -502,7 +508,7 @@ export function createFriendRaceServer(options = {}) {
     if (message.type === 'settings') {
       if (player.id !== room.hostId || room.status !== 'lobby') return;
       if (message.track !== undefined && TRACKS.has(message.track)) room.settings.track = message.track;
-      if (message.laps !== undefined) room.settings.laps = clamp(Number(message.laps) || 2, 1, 5);
+      if (message.laps !== undefined) room.settings.laps = Math.floor(clamp(Number(message.laps) || 2, 1, 5));
       sendRoom(room);
       return;
     }
@@ -813,7 +819,7 @@ export function createFriendRaceServer(options = {}) {
   function start() {
     if (!tickTimer) tickTimer = setInterval(tick, 50);
     if (!cleanupTimer) cleanupTimer = setInterval(cleanupRooms, 5000);
-    const heartbeat = setInterval(() => {
+    heartbeatTimer = setInterval(() => {
       for (const client of peers) {
         if (!client.alive) {
           try { client.socket.terminate(); } catch (_) {}
@@ -823,7 +829,7 @@ export function createFriendRaceServer(options = {}) {
         try { client.socket.ping(); } catch (_) {}
       }
     }, 25_000);
-    heartbeat.unref?.();
+    heartbeatTimer.unref?.();
     return new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(port, '0.0.0.0', () => {
@@ -836,8 +842,10 @@ export function createFriendRaceServer(options = {}) {
   function stop() {
     if (tickTimer) clearInterval(tickTimer);
     if (cleanupTimer) clearInterval(cleanupTimer);
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
     tickTimer = null;
     cleanupTimer = null;
+    heartbeatTimer = null;
     for (const client of peers) {
       try { client.socket.close(1001, 'Server shutting down'); } catch (_) {}
     }

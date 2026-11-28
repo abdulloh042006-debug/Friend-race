@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="Do'stlaringiz bilan onlayn poyga qiling. Xona yarating yoki kod bilan qo'shiling.">
+  <title>Friend Race — Do'stlar bilan poyga</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23080d18'/%3E%3Cpath d='M18 58h64l-9-22H31z' fill='%2300d8ff'/%3E%3Ccircle cx='32' cy='65' r='8' fill='%23f8fafc'/%3E%3Ccircle cx='68' cy='65' r='8' fill='%23f8fafc'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=1">
+  <script src="config.js?v=1" defer></script>
+  <script src="app.js?v=1" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Friend Race bosh sahifa">
+      <span class="brand-mark"><span></span><span></span><span></span></span>
+      <span>FRIEND<span class="brand-light">RACE</span></span>
+    </a>
+    <div class="top-status">
+      <span id="connection-dot" class="status-dot"></span>
+      <span id="connection-label">Server tekshirilmoqda</span>
+      <span class="status-separator"></span>
+      <span id="ping-label">-- ms</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="home-screen" class="screen active">
+      <div class="hero">
+        <div class="eyebrow"><span class="eyebrow-line"></span> REAL-TIME MULTIPLAYER</div>
+        <h1>Do'stlaring bilan<br><span>startga chiq.</span></h1>
+        <p class="hero-copy">Xona yarat. Kodni yubor. Kim birinchi marraga yetishini aniqlang.</p>
+        <div class="profile-card panel">
+          <div class="profile-avatar" id="profile-avatar">A</div>
+          <label class="profile-field">
+            <span>O'YINCHI NOMI</span>
+            <input id="nickname" maxlength="16" autocomplete="nickname" placeholder="Nick yozing" value="Poygachi">
+          </label>
+          <div class="color-picker" aria-label="Mashina rangi">
+            <button class="color-dot selected" data-color="#29d8ff" style="--car-color:#29d8ff" aria-label="Moviy"></button>
+            <button class="color-dot" data-color="#ff5577" style="--car-color:#ff5577" aria-label="Qizil"></button>
+            <button class="color-dot" data-color="#a78bfa" style="--car-color:#a78bfa" aria-label="Binafsha"></button>
+            <button class="color-dot" data-color="#fbbf24" style="--car-color:#fbbf24" aria-label="Sariq"></button>
+            <button class="color-dot" data-color="#4ade80" style="--car-color:#4ade80" aria-label="Yashil"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <section class="panel action-panel">
+          <div class="section-heading">
+            <div>
+              <div class="section-kicker">01 / XONA OCHISH</div>
+              <h2>Startni o'zing ber</h2>
+            </div>
+            <span class="heading-icon">＋</span>
+          </div>
+          <label class="field-label" for="room-name">XONA NOMI</label>
+          <input id="room-name" class="text-input" maxlength="28" value="Do'stlar poygasi">
+          <div class="inline-fields">
+            <label class="field-label field-check"><input id="private-room" type="checkbox"><span>Yopiq xona</span></label>
+            <label class="field-label field-pin" id="pin-wrap" hidden><span>PIN</span><input id="room-pin" class="pin-input" inputmode="numeric" maxlength="4" placeholder="1234"></label>
+          </div>
+          <button id="create-room" class="button button-primary button-wide">
+            <span>XONA YARATISH</span><span class="button-arrow">↗</span>
+          </button>
+          <p class="microcopy">Xona kodi yaratiladi. Uni do'stlaringga yubor.</p>
+        </section>
+
+        <section class="panel action-panel">
+          <div class="section-heading">
+            <div>
+              <div class="section-kicker">02 / XONAGA KIRISH</div>
+              <h2>Do'stingni top</h2>
+            </div>
+            <span class="heading-icon">⌁</span>
+          </div>
+          <label class="field-label" for="join-code">XONA KODI</label>
+          <input id="join-code" class="text-input code-input" maxlength="5" autocomplete="off" placeholder="ABCDE">
+          <label class="field-label" for="join-pin">PIN (yopiq xona bo'lsa)</label>
+          <input id="join-pin" class="text-input pin-wide" maxlength="4" inputmode="numeric" placeholder="Ixtiyoriy">
+          <button id="join-room" class="button button-secondary button-wide">
+            <span>KOD BILAN QO'SHILISH</span><span class="button-arrow">↗</span>
+          </button>
+          <p class="microcopy">Kodni aniq kiriting. Harflar avtomatik katta qilinadi.</p>
+        </section>
+      </div>
+
+      <section class="panel room-browser">
+        <div class="browser-heading">
+          <div>
+            <div class="section-kicker">03 / OCHIQ XONALAR</div>
+            <h2>Hozirgi poygachilar</h2>
+          </div>
+          <div class="browser-actions">
+            <button id="quick-join" class="button button-small button-ghost">⚡ TEZKOR QO'SHILISH</button>
+            <button id="refresh-rooms" class="icon-button" aria-label="Xonalarni yangilash">↻</button>
+          </div>
+        </div>
+        <div id="room-list" class="room-list">
+          <div class="empty-state"><span class="loader"></span><span>Ochiq xonalar yuklanmoqda...</span></div>
+        </div>
+      </section>
+      <div class="footer-note"><span>NO DOWNLOAD</span><span>•</span><span>PHONE + DESKTOP</span><span>•</span><span>FRIENDS ONLY FUN</span></div>
+    </section>
+
+    <section id="lobby-screen" class="screen">
+      <div class="page-heading">
+        <button class="back-button" id="leave-lobby">← BOSH SAHIFA</button>
+        <div class="section-kicker">MULTIPLAYER / LOBBY</div>
+        <h1>Jamoa <span>tayyor.</span></h1>
+      </div>
+      <div class="lobby-grid">
+        <section class="panel lobby-main">
+          <div class="room-code-top">
+            <div>
+              <div class="section-kicker">SIZNING XONA KODINGIZ</div>
+              <div class="room-code" id="lobby-code">-----</div>
+            </div>
+            <button id="copy-room-code" class="button button-small button-ghost">KODNI NUSXALASH</button>
+          </div>
+          <div class="share-link-row">
+            <span id="share-link">Do'stlaringga xona kodini yubor.</span>
+            <button id="share-room" class="icon-button" aria-label="Ulashish">↗</button>
+          </div>
+          <div class="players-heading"><h2>O'YINCHILAR</h2><span id="player-count">0 / 8</span></div>
+          <div id="lobby-players" class="player-list"></div>
+          <div class="lobby-controls">
+            <button id="ready-button" class="button button-secondary">✓ TAYYORMAN</button>
+            <button id="start-race" class="button button-primary" disabled>POYGANI BOSHLASH <span>→</span></button>
+          </div>
+          <p id="lobby-hint" class="hint-text">Kamida 2 o'yinchi bo'lishi kerak. Barcha o'yinchilar tayyor bo'lsin.</p>
+        </section>
+        <aside class="panel settings-panel">
+          <div class="section-kicker">HOST SOZLAMALARI</div>
+          <h2>Poyga rejasi</h2>
+          <label class="settings-label" for="track-select">TRASSA</label>
+          <select id="track-select" class="text-input">
+            <option value="night">Neon ring</option>
+            <option value="coast">Coastline</option>
+            <option value="desert">Desert run</option>
+          </select>
+          <label class="settings-label" for="laps-select">AYLANISHLAR</label>
+          <select id="laps-select" class="text-input">
+            <option value="1">1 aylanish</option>
+            <option value="2" selected>2 aylanish</option>
+            <option value="3">3 aylanish</option>
+            <option value="4">4 aylanish</option>
+            <option value="5">5 aylanish</option>
+          </select>
+          <div class="settings-divider"></div>
+          <div class="settings-detail"><span>O'YINCHI</span><b>2–8</b></div>
+          <div class="settings-detail"><span>ALОQA</span><b>Real-time</b></div>
+          <div class="settings-detail"><span>QAYTA ULANISH</span><b>30 soniya</b></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="race-screen" class="screen race-screen">
+      <div class="race-topbar">
+        <div class="race-brand"><span class="race-live-dot"></span> FRIEND RACE <span class="race-live">LIVE</span></div>
+        <div class="race-meta"><span id="race-lap">LAP 1 / 2</span><span id="race-ping">-- ms</span><button id="pause-race" class="icon-button" aria-label="Pauza">Ⅱ</button></div>
+      </div>
+      <div class="race-stage panel">
+        <canvas id="race-canvas" width="1200" height="720" aria-label="Poyga trassasi"></canvas>
+        <div id="countdown-overlay" class="countdown-overlay" hidden>3</div>
+        <div class="race-hud">
+          <div class="speed-box"><span id="speed-value">0</span><small>KM/H</small></div>
+          <div class="race-progress"><div class="progress-copy"><span>MASOFA</span><b id="progress-value">0%</b></div><div class="progress-track"><i id="progress-bar"></i></div></div>
+          <div class="race-position"><span id="race-rank">#1</span><small>O'RIN</small></div>
+        </div>
+      </div>
+      <div class="race-bottom">
+        <div class="panel race-standing"><div class="standing-title">POYGACHILAR</div><div id="race-standings"></div></div>
+        <div class="panel control-help">
+          <div class="standing-title">BOSHQARUV</div>
+          <div class="keyboard-help"><kbd>W</kbd><kbd>↑</kbd><span>Gaz</span><kbd>A</kbd><kbd>D</kbd><span>Burilish</span><kbd>SPACE</kbd><span>Nitro</span></div>
+          <div class="touch-controls">
+            <button class="control-btn steer-btn" data-control="left">◀</button>
+            <button class="control-btn steer-btn" data-control="right">▶</button>
+            <button class="control-btn brake-btn" data-control="brake">TORMOZ</button>
+            <button class="control-btn nitro-btn" data-control="nitro">N₂O</button>
+            <button class="control-btn gas-btn" data-control="throttle">GAZ</button>
+          </div>
+        </div>
+      </div>
+      <div id="finish-panel" class="finish-panel panel" hidden>
+        <div class="section-kicker">POYGA YAKUNLANDI</div>
+        <h2 id="finish-title">MARRA!</h2>
+        <div id="finish-results" class="finish-results"></div>
+        <button id="return-lobby" class="button button-primary button-wide">LOBBYGA QAYTISH →</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>

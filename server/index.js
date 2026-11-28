@@ -8,7 +8,7 @@ import WebSocket, { WebSocketServer } from 'ws';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT) || 3000;
-const TRACK_LENGTH = 2100;
+export const TRACK_LENGTH = 2100;
 const RECONNECT_GRACE_MS = 30_000;
 const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
 const MAX_PLAYERS = 8;

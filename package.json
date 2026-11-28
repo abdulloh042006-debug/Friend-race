@@ -1,0 +1,17 @@
+{
+  "name": "friend-race",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight real-time browser racing with private rooms and reconnect support.",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/server.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

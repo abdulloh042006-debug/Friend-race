@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { createFriendRaceServer, sanitizeNickname } from '../server/index.js';
+import { TRACK_LENGTH } from '../server/index.js';
 
 async function startServer() {
   const app = createFriendRaceServer({ port: 0 });
@@ -203,4 +204,45 @@ test('stale client inputs expire and cannot keep a car accelerating', async (t) 
   const player = server.app.rooms.get(created.room.code).players.find((member) => member.nickname === 'Host');
   assert.equal(player.input.throttle, false);
   assert.equal(player.input.nitro, false);
+});
+
+
+test('private rooms require a four-digit PIN at the server boundary', async (t) => {
+  const server = await startServer();
+  t.after(server.close);
+  const host = await connect(server.wsUrl);
+  t.after(() => { try { host.close(); } catch (_) {} });
+  send(host, { type: 'create_room', visibility: 'private', pin: '12', nickname: 'Host' });
+  const error = await nextMessage(host, (message) => message.type === 'error');
+  assert.equal(error.code, 'BAD_PIN');
+  assert.equal(server.app.rooms.size, 0);
+});
+
+test('client-supplied speed, distance and finish fields are ignored', async (t) => {
+  const server = await startServer();
+  t.after(server.close);
+  const host = await connect(server.wsUrl);
+  const guest = await connect(server.wsUrl);
+  t.after(() => { try { host.close(); guest.close(); } catch (_) {} });
+
+  send(host, { type: 'create_room', nickname: 'Host' });
+  const created = await nextMessage(host, (message) => message.type === 'room_joined');
+  send(guest, { type: 'join_room', code: created.room.code, nickname: 'Guest' });
+  await nextMessage(guest, (message) => message.type === 'room_joined');
+  send(guest, { type: 'ready', ready: true });
+  await nextMessage(host, (message) => message.type === 'lobby_update' && message.room.players.length === 2 && message.room.players[1].ready);
+  send(host, { type: 'start_race' });
+  await nextMessage(host, (message) => message.type === 'race_countdown');
+  await nextMessage(host, (message) => message.type === 'race_started', 5000);
+
+  send(host, {
+    type: 'input', throttle: true, steer: 0, nitro: true,
+    speed: 999999, distance: 999999999, finished: true, finishRank: 1
+  });
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  const room = server.app.rooms.get(created.room.code);
+  const player = room.players.find((member) => member.nickname === 'Host');
+  assert.ok(player.speed <= 91);
+  assert.ok(player.distance < TRACK_LENGTH * room.settings.laps);
+  assert.equal(player.finished, false);
 });
